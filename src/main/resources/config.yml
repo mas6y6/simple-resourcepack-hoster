@@ -1,0 +1,37 @@
+# ========================================
+# Simple Resourcepack Hoster Configuration
+# =======================================
+cfgver: 1.0 # Config version, do not change unless you know what you're doing.
+
+# ------------------------
+# Web Server Settings
+# ------------------------
+host: 0.0.0.0  # Address to bind the HTTP server to (0.0.0.0 = all interfaces)
+port: 9800     # Port to host the HTTP server on
+url: # URL to the server being hosted (leave empty, and it will default to http://<host>:<port>)
+
+# ------------------------
+# Resource Pack Settings
+# ------------------------
+resourcepack:
+  path: /myresourcepack/resourcepack.zip # Path to the resource pack (relative to the server root)
+  autoLoadToPlayer: true                # Automatically send the resource pack to players when they join
+  requireResourcepack: true             # Kick players if they refuse the resource pack
+  hash: ""                              # Optional SHA1 hash for the resource pack (leave blank for auto-generation)
+  promptMessage: "§6You need this resource pack to play! Click 'Yes' to continue."
+  # Message sent to players when asking them to accept the resource pack
+
+# ------------------------
+# Advanced Options
+# ------------------------
+advanced:
+  logging: true                         # Enable or disable debug logs
+  cacheHash: true                       # Cache the generated resource pack hash for faster restarts
+  autoReloadOnChange: true              # Automatically reload the pack if the file changes (experimental)
+
+# ------------------------
+# Update Settings
+# ------------------------
+updates:
+  checkForUpdates: true                 # Check for new plugin updates on startup
+  notifyOps: true                       # Notify server operators if an update is available
