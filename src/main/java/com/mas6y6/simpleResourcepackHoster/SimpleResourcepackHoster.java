@@ -22,7 +22,6 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.HexFormat;
-import java.util.Objects;
 import java.util.logging.Logger;
 
 public final class SimpleResourcepackHoster extends JavaPlugin implements Listener {
@@ -32,20 +31,17 @@ public final class SimpleResourcepackHoster extends JavaPlugin implements Listen
     @Override
     public void onEnable() {
         saveDefaultConfig();
-
         Bukkit.getPluginManager().registerEvents(this, this);
 
         reloadPlugin();
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
-
-            LiteralCommandNode<CommandSourceStack> build = Commands.literal("reload")
-                    .executes((context) -> {
-
+            LiteralCommandNode<CommandSourceStack> build = Commands.literal("sprh")
+                    .then(Commands.literal("reload").executes((context) -> {
                         reloadPlugin();
 
                         return 0;
-                    })
+                    }))
                     .build();
 
             commands.registrar().register(build);
@@ -73,35 +69,29 @@ public final class SimpleResourcepackHoster extends JavaPlugin implements Listen
 
         File resourcePackFile = new File(getDataFolder().getParentFile(), packPath);
 
-        boolean cacheHash = getConfig().getBoolean("advanced.cacheHash", true);
-        if (!cacheHash || getConfig().getString("resourcepack.hash").isEmpty()) {
-            String hash = generateSHA1(resourcePackFile);
-            getConfig().set("resourcepack.hash", hash);
+        if (!resourcePackFile.exists()) {
+            logger.severe("Resource pack file not found at: " + resourcePackFile.getAbsolutePath());
+            return;
+        }
+
+        String currentHash = getConfig().getString("resourcepack.hash");
+        String newHash = generateSHA1(resourcePackFile);
+
+        if (currentHash == null || currentHash.isEmpty() || !currentHash.equalsIgnoreCase(newHash)) {
+            getConfig().set("resourcepack.hash", newHash);
             saveConfig();
-            logger.info("Generated SHA1 hash for resource pack: " + hash);
+            logger.info("Generated new SHA1 hash for resource pack: " + newHash);
+        } else {
+            logger.info("Resource pack unchanged, keeping existing hash: " + currentHash);
         }
 
         stopHttpServer();
-
         startHttpServer(host, port, resourcePackFile);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!getConfig().getBoolean("resourcepack.autoLoadToPlayer", true)) return;
+            if (!getConfig().getBoolean("resourcepack.autoLoadToPlayer", true)) continue;
 
-            String hash = getConfig().getString("resourcepack.hash");
-            String urlConfig = getConfig().getString("url");
-
-            String url;
-            if (urlConfig == null || urlConfig.isEmpty()) {
-                url = "http://" + host + ":" + port + "/";
-            } else {
-                url = urlConfig;
-            }
-
-            String hashHex = getConfig().getString("resourcepack.hash");
-            byte[] hashBytes = HexFormat.of().parseHex(hashHex);
-
-            player.setResourcePack(url, hashBytes);
+            sendPackToPlayer(player, host, port);
         }
     }
 
@@ -158,25 +148,34 @@ public final class SimpleResourcepackHoster extends JavaPlugin implements Listen
         }
     }
 
+    private void sendPackToPlayer(Player player, String host, int port) {
+        String urlConfig = getConfig().getString("url");
+        String url = (urlConfig == null || urlConfig.isEmpty())
+                ? "http://" + host + ":" + port + "/"
+                : urlConfig;
+
+        String hashHex = getConfig().getString("resourcepack.hash");
+        if (hashHex == null || hashHex.isEmpty()) {
+            getLogger().warning("No hash found when sending resource pack to " + player.getName());
+            player.setResourcePack(url);
+            return;
+        }
+
+        try {
+            byte[] hashBytes = HexFormat.of().parseHex(hashHex);
+            player.setResourcePack(url, hashBytes);
+        } catch (IllegalArgumentException e) {
+            getLogger().severe("Invalid hash format for resource pack: " + hashHex);
+            player.setResourcePack(url);
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         if (!getConfig().getBoolean("resourcepack.autoLoadToPlayer", true)) return;
 
-        String host = getConfig().getString("host");
-        int port = getConfig().getInt("port");
-        String hash = getConfig().getString("resourcepack.hash");
-        String urlConfig = getConfig().getString("url");
-
-        String url;
-        if (urlConfig == null || urlConfig.isEmpty()) {
-            url = "http://" + host + ":" + port + "/";
-        } else {
-            url = urlConfig;
-        }
-
-        String hashHex = getConfig().getString("resourcepack.hash");
-        byte[] hashBytes = HexFormat.of().parseHex(hashHex);
-
-        event.getPlayer().setResourcePack(url, hashBytes);
+        sendPackToPlayer(event.getPlayer(),
+                getConfig().getString("host"),
+                getConfig().getInt("port"));
     }
 }
